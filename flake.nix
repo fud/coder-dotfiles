@@ -32,26 +32,34 @@
             local branch
             branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo -n unknown)"
 
-            if command -v tmux >/dev/null 2>&1; then
-              tmux rename-window "claude ($branch)" 2>/dev/null || true
-            fi
-
             command claude "$@"
           }
         '';
 
-        tmuxZshConfig = pkgs.writeText "tmux.zsh" ''
-          if [[ -o interactive && -z "$TMUX" && -t 1 ]] && command -v tmux >/dev/null 2>&1; then
-            detached_session="$(tmux list-sessions -F '#{session_name} #{session_attached}' 2>/dev/null | awk '$2 == 0 { print $1; exit }')"
+        # Create herdr SSH login initialization
+        herdrZshConfig = pkgs.writeText "herdr.zsh" ''
+          if [[ -n "$SSH_CONNECTION" ]]; then
+            if command -v herdr >/dev/null 2>&1; then
+              if ! herdr status server 2>/dev/null | grep -q '^status: running'; then
+                setsid nohup herdr server </dev/null >/dev/null 2>&1 &
+                attempts=0
+                until herdr status server 2>/dev/null | grep -q '^status: running' || [ "$attempts" -ge 20 ]; do
+                  sleep 0.5
+                  attempts=$((attempts + 1))
+                done
+              fi
 
-            if [[ -n "$detached_session" ]]; then
-              tmux attach-session -t "$detached_session"
-            else
-              tmux new-session -s coder
+              if herdr status server 2>/dev/null | grep -q '^status: running'; then
+                if [ -f "$HOME/.config/herdr/herdr-inflight.py" ]; then
+                  setsid nohup python3 "$HOME/.config/herdr/herdr-inflight.py" resume </dev/null >/dev/null 2>&1 &
+                fi
+              fi
             fi
           fi
         '';
-        
+
+
+
         # Setup script that creates/updates the oh-my-zsh config
         setupScript = pkgs.writeShellScriptBin "setup-nix-zsh" ''
           mkdir -p "$HOME/.oh-my-zsh/custom"
@@ -89,7 +97,9 @@
 
           update_managed_block "$HOME/.oh-my-zsh/custom/nix.sh" ${nixZshConfig} "Nix"
           update_managed_block "$HOME/.oh-my-zsh/custom/aliases.zsh" ${aliasesZshConfig} "aliases"
-          update_managed_block "$HOME/.oh-my-zsh/custom/tmux.zsh" ${tmuxZshConfig} "tmux"
+          update_managed_block "$HOME/.oh-my-zsh/custom/herdr.zsh" ${herdrZshConfig} "herdr"
+
+
 
           export PATH="$HOME/.local/bin:${pkgs.lib.makeBinPath [ herdr.packages.${system}.default pkgs.claude-code pkgs.python3 ]}:$PATH"
 
@@ -97,26 +107,6 @@
             if herdr integration status 2>/dev/null | grep -Eq '^claude: (not installed|outdated)'; then
               herdr integration install claude && echo "updated herdr claude integration" \
                 || echo "warn: herdr claude integration install failed" >&2
-            fi
-
-            if ! herdr status server 2>/dev/null | grep -q '^status: running'; then
-              setsid nohup herdr server </dev/null >/dev/null 2>&1 &
-              attempts=0
-              until herdr status server 2>/dev/null | grep -q '^status: running'; do
-                if [ "$attempts" -ge 20 ]; then
-                  echo "warn: herdr server did not become ready" >&2
-                  break
-                fi
-                sleep 0.5
-                attempts=$((attempts + 1))
-              done
-
-              if herdr status server 2>/dev/null | grep -q '^status: running'; then
-                echo "started herdr server"
-                if [ -f "$HOME/.config/herdr/herdr-inflight.py" ]; then
-                  setsid nohup python3 "$HOME/.config/herdr/herdr-inflight.py" resume </dev/null >/dev/null 2>&1 &
-                fi
-              fi
             fi
           fi
         '';
@@ -137,7 +127,6 @@
               neovim
               pgcli
               ripgrep 
-              tmux
             ];
           };
           setup-nix-zsh = setupScript;
