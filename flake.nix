@@ -27,13 +27,6 @@
           alias vi="nvim"
           alias less="bat"
           alias cat="bat"
-
-          claude() {
-            local branch
-            branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo -n unknown)"
-
-            command claude "$@"
-          }
         '';
 
         # Create herdr SSH login initialization
