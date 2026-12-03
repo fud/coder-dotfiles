@@ -7,7 +7,8 @@ the tool profile when needed, then always runs `nix run .#setup-nix-zsh` to
 refresh shell configuration, update Herdr's Claude integration, and start the
 Herdr server if it is not already running. Linux `setsid` and `nohup` must be
 available. Claude conversations resume when a Herdr client attaches. If present,
-`~/.config/herdr/herdr-inflight.py` is also run with `resume` after server startup.
+`~/.config/herdr/herdr-inflight.py` is also run with `resume` by the SSH shell that
+starts the server, so once per boot; it only re-prompts turns cut off by the reboot.
 
 ## Codespaces + Determinate Nix
 

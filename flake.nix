@@ -33,8 +33,10 @@
         herdrZshConfig = pkgs.writeText "herdr.zsh" ''
           if [[ -n "$SSH_CONNECTION" ]]; then
             if command -v herdr >/dev/null 2>&1; then
+              herdr_started=0
               if ! herdr status server 2>/dev/null | grep -q '^status: running'; then
                 setsid nohup herdr server </dev/null >/dev/null 2>&1 &
+                herdr_started=1
                 attempts=0
                 until herdr status server 2>/dev/null | grep -q '^status: running' || [ "$attempts" -ge 20 ]; do
                   sleep 0.5
@@ -42,11 +44,14 @@
                 done
               fi
 
-              if herdr status server 2>/dev/null | grep -q '^status: running'; then
+              # Re-prompt cut-off turns only from the shell that started the server
+              # (once per boot), not from every SSH shell.
+              if [ "$herdr_started" -eq 1 ] && herdr status server 2>/dev/null | grep -q '^status: running'; then
                 if [ -f "$HOME/.config/herdr/herdr-inflight.py" ]; then
                   setsid nohup python3 "$HOME/.config/herdr/herdr-inflight.py" resume </dev/null >/dev/null 2>&1 &
                 fi
               fi
+              unset herdr_started attempts
             fi
           fi
         '';
