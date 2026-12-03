@@ -9,6 +9,8 @@ Herdr server if it is not already running. Linux `setsid` and `nohup` must be
 available. Claude conversations resume when a Herdr client attaches. If present,
 `~/.config/herdr/herdr-inflight.py` is also run with `resume` by the SSH shell that
 starts the server, so once per boot; it only re-prompts turns cut off by the reboot.
+An interactive SSH login then attaches to Herdr (starting the server first if needed);
+shells inside Herdr panes, non-interactive SSH commands and VS Code terminals do not.
 
 ## Codespaces + Determinate Nix
 

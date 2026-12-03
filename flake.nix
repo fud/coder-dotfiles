@@ -52,6 +52,14 @@
                 fi
               fi
               unset herdr_started attempts
+
+              # Attach this SSH login to herdr. Skip shells inside herdr panes (they
+              # inherit SSH_CONNECTION), non-interactive or tty-less shells (scp,
+              # rsync, ssh host cmd, agent tool shells) and VS Code terminals.
+              # Detaching drops back to this shell.
+              if [[ -o interactive && -t 0 && -t 1 && "$HERDR_ENV" != 1 && "$TERM_PROGRAM" != vscode ]]; then
+                herdr
+              fi
             fi
           fi
         '';
